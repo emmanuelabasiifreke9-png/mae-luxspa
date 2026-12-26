@@ -335,10 +335,15 @@ export default function AdminPage() {
     setError("");
 
     try {
-      const { error: sendError } = await getSupabaseClient()
+      const { data, error: sendError } = await getSupabaseClient()
         .from("reservation_messages")
-        .insert({ reservation_id: selectedConversation.id, body: messageDraft.trim() });
+        .insert({ reservation_id: selectedConversation.id, body: messageDraft.trim() })
+        .select()
+        .single();
       if (sendError) throw new Error(sendError.message);
+      // Show it straight away; live updates may be offline or deliver it a second time.
+      const sent = data as ReservationMessage;
+      setThreadMessages((current) => current.some((message) => message.id === sent.id) ? current : [...current, sent]);
       setMessageDraft("");
     } catch (sendError) {
       setError(sendError instanceof Error ? sendError.message : "Could not send this message.");
@@ -499,8 +504,9 @@ export default function AdminPage() {
           .in("id", unreadIds);
         if (!active) return;
         if (readError) setError(readError.message);
-        else void loadUnreadMessages();
       }
+      // Always refresh: a colleague may have read these messages first.
+      void loadUnreadMessages();
     }
 
     void loadThread().catch((loadError: unknown) => {
@@ -820,14 +826,13 @@ export default function AdminPage() {
                 <section className="panel team-panel">
                   {role === "owner" ? (
                     <>
-                      <div className="team-intro"><span className="team-icon"><Shield size={20} /></span><div><h2>Invite a team member</h2><p>Admins and staff can manage bookings, customers and private messages. Only the owner can manage team access.</p></div></div>
+                      <div className="team-intro"><span className="team-icon"><Shield size={20} /></span><div><h2>Invite a team member</h2><p>Staff can see bookings and reply to messages. Admins can also confirm, complete and cancel bookings. Only you, the owner, can invite people.</p></div></div>
                       <form className="team-form" onSubmit={inviteStaff}>
                         <label>FULL NAME<input autoComplete="name" required maxLength={120} value={teamName} onChange={(event) => setTeamName(event.target.value)} /></label>
                         <label>EMAIL ADDRESS<input type="email" autoComplete="email" required value={teamEmail} onChange={(event) => setTeamEmail(event.target.value)} /></label>
                         <label>ACCESS ROLE<select value={teamRole} onChange={(event) => setTeamRole(event.target.value as "admin" | "staff")}><option value="staff">Staff · daily operations</option><option value="admin">Admin · operations management</option></select></label>
                         <button className="primary-action" type="submit"><UserPlus size={15} /> Send invitation</button>
                       </form>
-                      <p className="team-security-note">Invitations require the server-side Supabase service role key. That key is never sent to the browser.</p>
                     </>
                   ) : <div className="empty-state"><Shield size={22} /><strong>Owner access required</strong><span>Only the spa owner can invite or change team accounts.</span></div>}
                 </section>
@@ -1009,6 +1014,12 @@ export default function AdminPage() {
         .message-send:hover{background:#51382f}
         .message-send:disabled{opacity:.55;cursor:not-allowed}
         .admin-thread{flex:1;display:flex;flex-direction:column;gap:10px;max-height:380px;min-height:160px;overflow:auto;padding:13px 3px}
+        .thread-message{align-self:flex-start;max-width:78%;padding:10px 13px;border-radius:3px 12px 12px 12px;background:#f3eee7;color:#39332e}
+        .thread-message.mine{align-self:flex-end;border-radius:12px 3px 12px 12px;background:#765247;color:#fff}
+        .thread-message>span{font-size:12px;font-weight:700}
+        .thread-message p{margin:4px 0;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+        .thread-message time{display:block;color:var(--muted);font-size:11px}
+        .thread-message.mine time{color:#eaded6}
         .calendar-panel{padding:21px}
         .calendar-month-heading{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:19px}
         .calendar-month-heading h2{margin:0;color:#39332e;font-family:Georgia,"Times New Roman",serif;font-size:25px;font-weight:400}
@@ -1054,7 +1065,6 @@ export default function AdminPage() {
         .team-form input,.team-form select{height:39px;padding:0 10px;border:1px solid #e6e1d9;background:#fff;color:#514a43;font-size:13px;outline:none}
         .team-form label:nth-child(3){grid-column:1}
         .team-form .primary-action{align-self:end;justify-self:start;min-height:39px}
-        .team-security-note{margin:18px 0 0;padding-top:13px;border-top:1px solid #f0ece7;color:var(--muted);font-size:12px;line-height:1.6}
         .empty-state{display:flex;flex-direction:column;align-items:center;gap:9px;padding:48px 20px;color:var(--muted);text-align:center}
         .empty-state :global(svg){color:#b19884}
         .empty-state strong{color:#655e56;font-size:13px;font-weight:600}
@@ -1068,8 +1078,8 @@ export default function AdminPage() {
         .admin-loading{margin-top:20px;color:var(--muted);font-size:13px}
         .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
         @media(max-width:1050px){.admin-layout{grid-template-columns:210px minmax(0,1fr)}.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-grid{grid-template-columns:minmax(0,1.4fr) minmax(210px,.8fr)}.workspace-header{padding-right:3vw;padding-left:3vw}.workspace-content{padding-right:3vw;padding-left:3vw}}
-        @media(max-width:760px){.today-label{display:none}.login-screen{grid-template-columns:1fr}.login-aside{min-height:180px;padding:28px 25px}.login-aside-bottom{position:static;margin-top:20px;font-size:11px}.login-content{padding:36px 24px}.login-card h1{font-size:42px}.admin-layout{display:block}.admin-sidebar{position:relative;top:auto;height:auto;padding:13px 18px}.sidebar-brand{padding:0;font-size:14px}.sidebar-brand small,.sidebar-label,.sidebar-bottom{display:none}.admin-nav{display:flex;gap:4px;margin-top:12px;overflow-x:auto}.nav-item{flex:0 0 auto;justify-content:center;width:auto;padding:9px 10px;font-size:13px}.nav-count{margin-left:0}.workspace-header{position:relative;height:57px;padding:0 18px}.mobile-brand{display:flex;align-items:center;gap:8px;font-family:Georgia,"Times New Roman",serif;font-size:13px}.mobile-brand .brand-mark{color:var(--rose-dark)}.breadcrumb{display:none}.header-controls{gap:8px}.today-label{font-size:12px}.mobile-signout{display:grid}.workspace-content{padding:28px 18px 40px}.welcome-row h1{font-size:36px}.primary-action{padding:10px;font-size:12px}.dashboard-grid{grid-template-columns:1fr}.trend-panel,.attention-panel{min-height:auto}.attention-panel{padding:18px}.appointment-toolbar{align-items:flex-start;flex-direction:column}.appointment-filters{width:100%}.search-field{flex:1;width:auto}.appointment-extra{flex-wrap:wrap}.appointment-extra small{width:100%;margin-left:0;text-align:left}.messaging-panel{grid-template-columns:1fr}.guest-list-panel{border-right:0;border-bottom:1px solid #eee9e2}.guest-list{display:flex;max-height:140px;overflow:auto}.guest-list-item{flex:0 0 180px;border-top:0;border-right:1px solid #f1ede7}.message-workspace{min-height:370px;padding:0 15px 15px}.calendar-layout{grid-template-columns:1fr}.calendar-agenda{min-height:130px}.calendar-day{min-height:55px}.team-panel{padding:18px}}
-        @media(max-width:520px){.login-aside{min-height:155px}.login-aside-caption{font-size:16px}.workspace-content{padding:23px 13px 32px}.welcome-row{align-items:flex-start;flex-direction:column}.welcome-row h1{font-size:33px}.metric-grid{gap:8px}.metric-card{min-height:115px;padding:13px}.metric-heading{font-size:12px}.metric-icon{width:27px;height:27px}.metric-card>strong{font-size:27px}.metric-card>small{font-size:11px}.dashboard-grid{gap:9px;margin-top:9px}.trend-panel{padding:16px 13px}.recent-panel{margin-top:9px}.recent-heading{align-items:flex-start;padding:15px 13px}.reservation-table th,.reservation-table td{padding:11px 10px}.reservation-table th:nth-child(2),.reservation-table td:nth-child(2){display:none}.appointments-panel,.customers-panel{padding:0 12px 13px}.appointment-filters{flex-direction:column}.search-field{flex:auto;width:100%}.filter-select select{width:100%}.appointment-main{align-items:flex-start;gap:9px}.appointment-main>.guest-avatar{width:30px;height:30px}.appointment-identity{padding-top:2px}.appointment-identity h3{font-size:13px}.status-control select{min-width:105px;padding:0 5px;font-size:12px}.status-control>span{font-size:11px}.appointment-details{margin-left:0;gap:10px 14px}.appointment-extra{margin-left:0;gap:12px}.today-label{max-width:110px;text-align:right;line-height:1.35}.guest-list-item{flex-basis:160px}.message-workspace{padding-right:11px;padding-left:11px}.message-compose{padding:10px}.message-compose-footer{align-items:flex-start;flex-direction:column}.message-send{align-self:flex-end}.calendar-panel{padding:13px}.calendar-day{min-height:44px;padding:6px;font-size:12px}.calendar-day i{width:14px;height:14px;font-size:11px}.calendar-month-heading h2{font-size:21px}.customer-history{padding-left:0}.customer-history>div{grid-template-columns:1fr auto}.customer-history>div>span:first-child{grid-column:1/-1}.team-panel{padding:14px}.team-form{grid-template-columns:1fr}.team-form label:nth-child(3){grid-column:auto}.team-form .primary-action{justify-self:stretch}.message-compose-footer>span{max-width:250px}}
+        @media(max-width:760px){.today-label{display:none}.login-screen{grid-template-columns:1fr}.login-aside{min-height:180px;padding:28px 25px}.login-aside-bottom{position:static;margin-top:20px;font-size:11px}.login-content{padding:36px 24px}.login-card h1{font-size:42px}.admin-layout{display:block}.admin-sidebar{position:relative;top:auto;height:auto;padding:13px 18px}.sidebar-brand,.sidebar-label,.sidebar-bottom{display:none}.admin-nav{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.nav-item{position:relative;flex-direction:column;justify-content:center;gap:5px;padding:9px 4px;font-size:12px}.nav-item .nav-count{position:absolute;top:3px;right:14px}.nav-count{margin-left:0}.workspace-header{position:relative;height:57px;padding:0 18px}.mobile-brand{display:flex;align-items:center;gap:8px;font-family:Georgia,"Times New Roman",serif;font-size:13px}.mobile-brand .brand-mark{color:var(--rose-dark)}.breadcrumb{display:none}.header-controls{gap:8px}.today-label{font-size:12px}.mobile-signout{display:grid}.workspace-content{padding:28px 18px 40px}.welcome-row h1{font-size:36px}.primary-action{padding:10px;font-size:12px}.dashboard-grid{grid-template-columns:1fr}.trend-panel,.attention-panel{min-height:auto}.attention-panel{padding:18px}.appointment-toolbar{align-items:flex-start;flex-direction:column}.appointment-filters{width:100%}.search-field{flex:1;width:auto}.appointment-extra{flex-wrap:wrap}.appointment-extra small{width:100%;margin-left:0;text-align:left}.messaging-panel{grid-template-columns:1fr}.guest-list-panel{border-right:0;border-bottom:1px solid #eee9e2}.guest-list{max-height:235px}.message-workspace{min-height:370px;padding:0 15px 15px}.calendar-layout{grid-template-columns:1fr}.calendar-agenda{min-height:130px}.calendar-day{min-height:55px}.team-panel{padding:18px}}
+        @media(max-width:520px){.login-aside{min-height:155px}.login-aside-caption{font-size:16px}.workspace-content{padding:23px 13px 32px}.welcome-row{align-items:flex-start;flex-direction:column}.welcome-row h1{font-size:33px}.metric-grid{gap:8px}.metric-card{min-height:115px;padding:13px}.metric-heading{font-size:12px}.metric-icon{width:27px;height:27px}.metric-card>strong{font-size:27px}.metric-card>small{font-size:11px}.dashboard-grid{gap:9px;margin-top:9px}.trend-panel{padding:16px 13px}.recent-panel{margin-top:9px}.recent-heading{align-items:flex-start;padding:15px 13px}.reservation-table th,.reservation-table td{padding:11px 10px}.reservation-table th:nth-child(2),.reservation-table td:nth-child(2){display:none}.appointments-panel,.customers-panel{padding:0 12px 13px}.appointment-filters{flex-direction:column}.search-field{flex:auto;width:100%}.filter-select select{width:100%}.appointment-main{align-items:flex-start;gap:9px}.appointment-main>.guest-avatar{width:30px;height:30px}.appointment-identity{padding-top:2px}.appointment-identity h3{font-size:13px}.status-control select{min-width:105px;padding:0 5px;font-size:12px}.status-control>span{font-size:11px}.appointment-details{margin-left:0;gap:10px 14px}.appointment-extra{margin-left:0;gap:12px}.today-label{max-width:110px;text-align:right;line-height:1.35}.reservation-table .guest-avatar,.reservation-table th:last-child,.reservation-table td:last-child{display:none}.reservation-table td{white-space:normal}.message-workspace{padding-right:11px;padding-left:11px}.message-compose{padding:10px}.message-compose-footer{align-items:flex-start;flex-direction:column}.message-send{align-self:flex-end}.calendar-panel{padding:13px}.calendar-day{min-height:44px;padding:6px;font-size:12px}.calendar-day i{width:14px;height:14px;font-size:11px}.calendar-month-heading h2{font-size:21px}.customer-history{padding-left:0}.customer-history>div{grid-template-columns:1fr auto}.customer-history>div>span:first-child{grid-column:1/-1}.team-panel{padding:14px}.team-form{grid-template-columns:1fr}.team-form label:nth-child(3){grid-column:auto}.team-form .primary-action{justify-self:stretch}.message-compose-footer>span{max-width:250px}}
       `}</style>
     </section>
   );

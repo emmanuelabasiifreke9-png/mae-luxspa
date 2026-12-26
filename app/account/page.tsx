@@ -290,10 +290,15 @@ export default function AccountPage() {
     setError("");
 
     try {
-      const { error: sendError } = await getSupabaseClient()
+      const { data, error: sendError } = await getSupabaseClient()
         .from("reservation_messages")
-        .insert({ reservation_id: activeReservation.id, body: draft.trim() });
+        .insert({ reservation_id: activeReservation.id, body: draft.trim() })
+        .select()
+        .single();
       if (sendError) throw new Error(sendError.message);
+      // Show it straight away; live updates may be offline or deliver it a second time.
+      const sent = data as ReservationMessage;
+      setMessages((current) => current.some((message) => message.id === sent.id) ? current : [...current, sent]);
       setDraft("");
     } catch (sendError) {
       setError(sendError instanceof Error ? sendError.message : "Could not send your message.");
