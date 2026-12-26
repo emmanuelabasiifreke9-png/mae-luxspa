@@ -56,6 +56,8 @@ type ReservationMessage = {
   read_at: string | null;
 };
 
+type UnreadMessage = Pick<ReservationMessage, "id" | "reservation_id" | "sender_id">;
+
 const statuses: ReservationStatus[] = ["pending", "confirmed", "completed", "cancelled"];
 
 function localDateKey(date: Date) {
@@ -133,10 +135,11 @@ export default function AdminPage() {
   const [currentUserId, setCurrentUserId] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [selectedCustomerId, setSelectedCustomerId] = useState("");
-  const [customerSearch, setCustomerSearch] = useState("");
+  const [selectedReservationId, setSelectedReservationId] = useState("");
+  const [conversationSearch, setConversationSearch] = useState("");
   const [messageDraft, setMessageDraft] = useState("");
   const [threadMessages, setThreadMessages] = useState<ReservationMessage[]>([]);
+  const [unreadMessages, setUnreadMessages] = useState<UnreadMessage[]>([]);
   const [calendarDate, setCalendarDate] = useState(() => new Date());
   const [selectedCalendarDay, setSelectedCalendarDay] = useState(() => localDateKey(new Date()));
   const [recordSearch, setRecordSearch] = useState("");
@@ -164,6 +167,19 @@ export default function AdminPage() {
     }
   }, []);
 
+  const loadUnreadMessages = useCallback(async () => {
+    const { data, error: queryError } = await getSupabaseClient()
+      .from("reservation_messages")
+      .select("id,reservation_id,sender_id")
+      .is("read_at", null)
+      .order("created_at", { ascending: false });
+    if (queryError) {
+      setError(queryError.message);
+      return;
+    }
+    setUnreadMessages((data ?? []) as UnreadMessage[]);
+  }, []);
+
   const verifyAdmin = useCallback(async () => {
     try {
       const client = getSupabaseClient();
@@ -189,12 +205,12 @@ export default function AdminPage() {
       setRole(currentRole);
       setCurrentUserId(data.user.id);
       setSignedIn(true);
-      await loadReservations();
+      await Promise.all([loadReservations(), loadUnreadMessages()]);
     } catch (authError) {
       setSignedIn(false);
       setError(authError instanceof Error ? authError.message : "Could not verify administrator access.");
     }
-  }, [loadReservations]);
+  }, [loadReservations, loadUnreadMessages]);
 
   useEffect(() => {
     if (!signedIn) return;
@@ -213,17 +229,25 @@ export default function AdminPage() {
           void loadReservations();
         },
       )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "reservation_messages" },
+        () => { void loadUnreadMessages(); },
+      )
       .subscribe((status) => {
         const connected = status === "SUBSCRIBED";
         setRealtimeConnected(connected);
-        if (connected) void loadReservations();
+        if (connected) {
+          void loadReservations();
+          void loadUnreadMessages();
+        }
       });
 
     return () => {
       setRealtimeConnected(false);
       void client.removeChannel(channel);
     };
-  }, [loadReservations, signedIn]);
+  }, [loadReservations, loadUnreadMessages, signedIn]);
 
   useEffect(() => {
     let active = true;
@@ -262,6 +286,25 @@ export default function AdminPage() {
       await verifyAdmin();
     } catch (signInError) {
       setError(signInError instanceof Error ? signInError.message : "Could not sign in.");
+    }
+  }
+
+  async function sendPasswordReset() {
+    setError("");
+    setNotice("");
+    if (!email.trim()) {
+      setError("Enter your email address first, then choose “Forgot your password?”.");
+      return;
+    }
+
+    try {
+      const { error: resetError } = await getSupabaseClient().auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: `${window.location.origin}/account/password`,
+      });
+      if (resetError) throw new Error(resetError.message);
+      setNotice("If that email has an account, a password reset link is on its way.");
+    } catch (resetError) {
+      setError(resetError instanceof Error ? resetError.message : "Could not send the reset email.");
     }
   }
 
@@ -341,6 +384,8 @@ export default function AdminPage() {
       setCurrentUserId("");
       setRole("staff");
       setThreadMessages([]);
+      setUnreadMessages([]);
+      setSelectedReservationId("");
       setError("");
       setNotice("");
     } catch (signOutError) {
@@ -355,20 +400,24 @@ export default function AdminPage() {
     (item) => item.preferred_date === todayKey && item.status !== "cancelled",
   ).length;
   const trend = useMemo(() => getLastSevenDays(reservations), [reservations]);
-  const messageCustomers = useMemo(() => {
-    const customers = new Map<string, Reservation>();
-    for (const reservation of reservations) {
-      const key = reservation.email.toLowerCase();
-      if (!customers.has(key)) customers.set(key, reservation);
+  // Every reservation has its own private thread, so each one is listed separately.
+  const unreadCounts = useMemo(() => {
+    const customerIds = new Map(reservations.map((reservation) => [reservation.id, reservation.customer_id]));
+    const counts = new Map<string, number>();
+    for (const message of unreadMessages) {
+      if (customerIds.get(message.reservation_id) !== message.sender_id) continue;
+      counts.set(message.reservation_id, (counts.get(message.reservation_id) ?? 0) + 1);
     }
-    return Array.from(customers.values());
-  }, [reservations]);
-  const selectedConversation =
-    messageCustomers.find((customer) => customer.id === selectedCustomerId) ?? messageCustomers[0];
-  const filteredCustomers = messageCustomers.filter((customer) => {
-    const query = customerSearch.trim().toLowerCase();
-    return !query || customer.name.toLowerCase().includes(query) || customer.email.toLowerCase().includes(query);
-  });
+    return counts;
+  }, [reservations, unreadMessages]);
+  const unreadTotal = Array.from(unreadCounts.values()).reduce((total, count) => total + count, 0);
+  const selectedConversation = reservations.find((reservation) => reservation.id === selectedReservationId);
+  const filteredConversations = reservations
+    .filter((reservation) => {
+      const query = conversationSearch.trim().toLowerCase();
+      return !query || [reservation.name, reservation.email, reservation.service].some((value) => value.toLowerCase().includes(query));
+    })
+    .sort((left, right) => Number(unreadCounts.has(right.id)) - Number(unreadCounts.has(left.id)));
   const filteredReservations = reservations.filter((reservation) => {
     const query = search.trim().toLowerCase();
     const matchesSearch = !query || [
@@ -426,7 +475,7 @@ export default function AdminPage() {
 
     let active = true;
     const client = getSupabaseClient();
-    const reservationId = selectedConversation.id;
+    const { id: reservationId, customer_id: customerId } = selectedConversation;
 
     async function loadThread() {
       const { data, error: queryError } = await client
@@ -440,14 +489,16 @@ export default function AdminPage() {
       const thread = (data ?? []) as ReservationMessage[];
       setThreadMessages(thread);
       const unreadIds = thread
-        .filter((message) => message.sender_id !== currentUserId && !message.read_at)
+        .filter((message) => message.sender_id === customerId && !message.read_at)
         .map((message) => message.id);
       if (unreadIds.length) {
         const { error: readError } = await client
           .from("reservation_messages")
           .update({ read_at: new Date().toISOString() })
           .in("id", unreadIds);
-        if (readError && active) setError(readError.message);
+        if (!active) return;
+        if (readError) setError(readError.message);
+        else void loadUnreadMessages();
       }
     }
 
@@ -477,7 +528,7 @@ export default function AdminPage() {
       active = false;
       void client.removeChannel(channel);
     };
-  }, [currentUserId, section, selectedConversation, signedIn]);
+  }, [loadUnreadMessages, section, selectedConversation, signedIn]);
 
   return (
     <section className="admin-page">
@@ -501,6 +552,8 @@ export default function AdminPage() {
                   <button className="login-submit" type="submit">Sign in to dashboard <ArrowRight size={15} /></button>
                 </form>
               )}
+              {notice && <p className="admin-notice" role="status">{notice}</p>}
+              {!checkingSession && <button className="forgot-password" type="button" onClick={() => void sendPasswordReset()}>Forgot your password?</button>}
               <a className="back-home" href="/">← Back to {BRAND_NAME}</a>
             </div>
           </div>
@@ -526,6 +579,7 @@ export default function AdminPage() {
               </button>
               <button className={section === "messages" ? "nav-item active" : "nav-item"} onClick={() => setSection("messages")}>
                 <MessageCircle size={17} /> Messages
+                {unreadTotal > 0 && <span className="nav-count" aria-label={`${unreadTotal} unread`}>{unreadTotal}</span>}
               </button>
               {role === "owner" && (
                 <button className={section === "team" ? "nav-item active" : "nav-item"} onClick={() => setSection("team")}>
@@ -629,7 +683,7 @@ export default function AdminPage() {
                             <span><CalendarDays size={14} />{formatAppointment(reservation.preferred_date, reservation.preferred_time)}</span>
                             <a href={`mailto:${reservation.email}`}><Mail size={14} />{reservation.email}</a>
                             <a href={`tel:${reservation.phone}`}><Phone size={14} />{reservation.phone}</a>
-                            <button className="message-guest-action" onClick={() => { setSelectedCustomerId(reservation.id); setSection("messages"); }}><MessageCircle size={14} />Private message</button>
+                            <button className="message-guest-action" onClick={() => { setSelectedReservationId(reservation.id); setMessageDraft(""); setSection("messages"); }}><MessageCircle size={14} />Private message</button>
                           </div>
                           {(reservation.notes || reservation.location) && (
                             <div className="appointment-extra">
@@ -648,21 +702,22 @@ export default function AdminPage() {
               ) : section === "messages" ? (
                 <section className="panel messaging-panel">
                   <aside className="guest-list-panel">
-                    <div className="guest-list-heading"><div><h2>Guest list</h2><p>{messageCustomers.length} {messageCustomers.length === 1 ? "guest" : "guests"}</p></div></div>
-                    <label className="guest-search"><Search size={15} /><input aria-label="Search guests" placeholder="Find a guest" value={customerSearch} onChange={(event) => setCustomerSearch(event.target.value)} /></label>
+                    <div className="guest-list-heading"><div><h2>Conversations</h2><p>One for each reservation</p></div></div>
+                    <label className="guest-search"><Search size={15} /><input aria-label="Search guests" placeholder="Find a guest" value={conversationSearch} onChange={(event) => setConversationSearch(event.target.value)} /></label>
                     <div className="guest-list">
-                      {filteredCustomers.map((customer) => (
+                      {filteredConversations.map((reservation) => (
                         <button
-                          className={`guest-list-item${selectedConversation?.id === customer.id ? " selected" : ""}`}
-                          key={customer.id}
-                          onClick={() => { setSelectedCustomerId(customer.id); setMessageDraft(""); }}
+                          className={`guest-list-item${selectedConversation?.id === reservation.id ? " selected" : ""}`}
+                          key={reservation.id}
+                          onClick={() => { setSelectedReservationId(reservation.id); setMessageDraft(""); }}
                         >
-                          <span className="guest-avatar">{customer.name.trim().charAt(0).toUpperCase()}</span>
-                          <span className="guest-preview"><strong>{customer.name}</strong><small>{customer.service}</small></span>
-                          <span className={`guest-status status-${customer.status}`} aria-label={customer.status} />
+                          <span className="guest-avatar">{reservation.name.trim().charAt(0).toUpperCase()}</span>
+                          <span className="guest-preview"><strong>{reservation.name}</strong><small>{reservation.service}</small><small>{formatAppointment(reservation.preferred_date, reservation.preferred_time)}</small></span>
+                          {unreadCounts.has(reservation.id) && <span className="nav-count" aria-label={`${unreadCounts.get(reservation.id)} unread`}>{unreadCounts.get(reservation.id)}</span>}
+                          <span className={`guest-status status-${reservation.status}`} aria-label={reservation.status} />
                         </button>
                       ))}
-                      {!filteredCustomers.length && <div className="guest-list-empty">{messageCustomers.length ? "No guests match that search." : "Guest contacts appear here after a reservation is received."}</div>}
+                      {!filteredConversations.length && <div className="guest-list-empty">{reservations.length ? "No conversations match that search." : "Guest contacts appear here after a reservation is received."}</div>}
                     </div>
                   </aside>
                   <div className="message-workspace">
@@ -703,7 +758,7 @@ export default function AdminPage() {
                         </form>
                       </>
                     ) : (
-                      <div className="empty-state"><MessageCircle size={23} /><strong>No guest conversations yet</strong><span>Guest reservations will appear here when someone books.</span></div>
+                      <div className="empty-state"><MessageCircle size={23} /><strong>{reservations.length ? "Choose a conversation" : "No guest conversations yet"}</strong><span>{reservations.length ? "Select a reservation to read and reply to its messages." : "Guest reservations will appear here when someone books."}</span></div>
                     )}
                   </div>
                 </section>
@@ -753,7 +808,7 @@ export default function AdminPage() {
                           {customer.reservations.map((reservation) => (
                             <div key={reservation.id}><span>{formatAppointment(reservation.preferred_date, reservation.preferred_time)}</span><strong>{reservation.service}</strong><span className={`status-tag status-${reservation.status}`}>{reservation.status}</span></div>
                           ))}
-                          <button onClick={() => { setSelectedCustomerId(customer.reservations[0].id); setSection("messages"); }}><MessageCircle size={13} /> Open private conversation</button>
+                          <button onClick={() => { setSelectedReservationId(customer.reservations[0].id); setMessageDraft(""); setSection("messages"); }}><MessageCircle size={13} /> Open latest conversation</button>
                         </div>
                       )}
                     </article>
@@ -811,6 +866,7 @@ export default function AdminPage() {
         .nav-item:hover,.nav-item.active{background:#ffffff12;color:#fff}
         .nav-item.active{box-shadow:inset 2px 0 #d9b78e}
         .nav-item.active :global(svg){color:#e1bd93}
+        .forgot-password{display:block;margin:16px 0 0;padding:0;border:0;background:none;color:var(--rose-dark);font-size:12px;text-decoration:underline;cursor:pointer}
         .nav-count{display:grid;place-items:center;min-width:19px;height:19px;margin-left:auto;border-radius:50%;background:#a76653;color:white;font-size:9px}
         .sidebar-bottom{margin-top:auto}
         .sidebar-live{display:flex;align-items:center;gap:9px;padding:13px 10px;border-top:1px solid #ffffff20;color:#c8bfb4;font-size:10px}

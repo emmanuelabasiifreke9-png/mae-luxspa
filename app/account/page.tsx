@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, CalendarDays, Check, Clock3, LogOut, MessageCircle, Send, Sparkles } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import { BRAND_NAME } from "@/lib/brand";
+import { getNextBookingPath } from "@/lib/navigation";
 import { getSupabaseClient } from "@/lib/supabase";
 
 type ReservationStatus = "pending" | "confirmed" | "completed" | "cancelled";
@@ -57,9 +58,18 @@ export default function AccountPage() {
   const [isCancelling, setIsCancelling] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [bookingPath, setBookingPath] = useState("/booking");
 
   const activeReservation =
     reservations.find((reservation) => reservation.id === activeReservationId) ?? reservations[0];
+
+  // Someone sent here from the booking page goes back to it, with their chosen service, once signed in.
+  useEffect(() => {
+    const next = getNextBookingPath();
+    if (!next) return;
+    setBookingPath(next);
+    if (user) router.replace(next);
+  }, [router, user]);
 
   const loadAccount = useCallback(async (userId: string) => {
     const client = getSupabaseClient();
@@ -227,12 +237,13 @@ export default function AccountPage() {
     try {
       const client = getSupabaseClient();
       if (mode === "signup") {
+        const next = getNextBookingPath();
         const { data, error: signupError } = await client.auth.signUp({
           email,
           password,
           options: {
             data: { full_name: fullName.trim(), phone: phone.trim() },
-            emailRedirectTo: `${window.location.origin}/account`,
+            emailRedirectTo: `${window.location.origin}/account${next ? `?next=${encodeURIComponent(next)}` : ""}`,
           },
         });
         if (signupError) throw new Error(signupError.message);
@@ -247,11 +258,28 @@ export default function AccountPage() {
         const { data, error: signinError } = await client.auth.signInWithPassword({ email, password });
         if (signinError) throw new Error(signinError.message);
         setUser(data.user);
-        const next = new URLSearchParams(window.location.search).get("next");
-        if (next === "/booking") router.push("/booking");
       }
     } catch (authError) {
       setError(authError instanceof Error ? authError.message : "Could not complete sign in.");
+    }
+  }
+
+  async function sendPasswordReset() {
+    setError("");
+    setNotice("");
+    if (!email.trim()) {
+      setError("Enter your email address first, then choose “Forgot your password?”.");
+      return;
+    }
+
+    try {
+      const { error: resetError } = await getSupabaseClient().auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: `${window.location.origin}/account/password`,
+      });
+      if (resetError) throw new Error(resetError.message);
+      setNotice("If that email has an account, a password reset link is on its way.");
+    } catch (resetError) {
+      setError(resetError instanceof Error ? resetError.message : "Could not send the reset email.");
     }
   }
 
@@ -331,10 +359,11 @@ export default function AccountPage() {
                 <button className="account-submit" type="submit">{mode === "signin" ? "Sign in" : "Create account"} <ArrowRight size={15} /></button>
               </form>
             )}
+            {mode === "signin" && !checking && <button className="auth-switch" type="button" onClick={() => void sendPasswordReset()}>Forgot your password?</button>}
             <button className="auth-switch" onClick={() => { setError(""); setNotice(""); setMode(mode === "signin" ? "signup" : "signin"); }}>
               {mode === "signin" ? "New here? Create an account" : "Already have an account? Sign in"}
             </button>
-            <Link className="back-booking" href="/booking">← Back to reservations</Link>
+            <Link className="back-booking" href={bookingPath}>← Back to reservations</Link>
           </div>
         </div>
       ) : (
