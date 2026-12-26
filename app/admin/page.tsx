@@ -25,6 +25,7 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
+import { LogoMark } from "@/components/LogoMark";
 import { BRAND_NAME } from "@/lib/brand";
 import { getSupabaseClient } from "@/lib/supabase";
 
@@ -535,6 +536,7 @@ export default function AdminPage() {
       {!signedIn ? (
         <div className="login-screen">
           <div className="login-aside">
+            <span className="login-logo"><LogoMark size={84} /></span>
             <span className="login-brand">{BRAND_NAME}</span>
             <span className="login-aside-caption">A softer place to land.</span>
             <div className="login-aside-bottom"><Sparkles size={15} /> YOUR PRIVATE SPA, BEAUTIFULLY MANAGED</div>
@@ -561,7 +563,7 @@ export default function AdminPage() {
       ) : (
         <div className="admin-layout">
           <aside className="admin-sidebar">
-            <a className="sidebar-brand" href="/"><span className="brand-mark">R</span><span>{BRAND_NAME}<small>ADMINISTRATION</small></span></a>
+            <a className="sidebar-brand" href="/"><span className="brand-mark"><LogoMark size={40} /></span><span>{BRAND_NAME}<small>ADMINISTRATION</small></span></a>
             <div className="sidebar-label">WORKSPACE</div>
             <nav className="admin-nav" aria-label="Admin navigation">
               <button className={section === "overview" ? "nav-item active" : "nav-item"} onClick={() => setSection("overview")}>
@@ -596,7 +598,7 @@ export default function AdminPage() {
 
           <main className="admin-main">
             <header className="workspace-header">
-              <div className="mobile-brand"><span className="brand-mark">R</span>{BRAND_NAME}</div>
+              <div className="mobile-brand"><span className="brand-mark"><LogoMark size={40} /></span>{BRAND_NAME}</div>
               <div className="breadcrumb"><span>Workspace</span><span>/</span><strong>{section.charAt(0).toUpperCase() + section.slice(1)}</strong></div>
               <div className="header-controls">
                 <span className="today-label">{new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</span>
@@ -858,7 +860,8 @@ export default function AdminPage() {
         .admin-layout{min-height:100vh;display:grid;grid-template-columns:244px minmax(0,1fr)}
         .admin-sidebar{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;padding:27px 19px 21px;background:#302a25;color:#f8f3eb}
         .sidebar-brand{display:flex;align-items:center;gap:11px;padding:0 4px 34px;font-family:Georgia,"Times New Roman",serif;font-size:16px;letter-spacing:-.02em}
-        .brand-mark{display:grid;place-items:center;width:34px;height:34px;border:1px solid #bd997b;border-radius:50%;color:#e4c09a;font-family:Georgia,"Times New Roman",serif;font-size:19px}
+        .brand-mark{color:#e4c09a}
+        .login-logo{margin-bottom:18px;color:#e4c09a}
         .sidebar-brand small{display:block;margin-top:4px;color:#b8a99a;font-family:Arial,Helvetica,sans-serif;font-size:11px;letter-spacing:.16em}
         .sidebar-label{padding:0 10px 11px;color:#c8bfb4;font-size:11px;font-weight:700;letter-spacing:.16em}
         .admin-nav{display:grid;gap:4px}
@@ -1065,7 +1068,7 @@ export default function AdminPage() {
         .admin-loading{margin-top:20px;color:var(--muted);font-size:13px}
         .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
         @media(max-width:1050px){.admin-layout{grid-template-columns:210px minmax(0,1fr)}.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-grid{grid-template-columns:minmax(0,1.4fr) minmax(210px,.8fr)}.workspace-header{padding-right:3vw;padding-left:3vw}.workspace-content{padding-right:3vw;padding-left:3vw}}
-        @media(max-width:760px){.today-label{display:none}.login-screen{grid-template-columns:1fr}.login-aside{min-height:180px;padding:28px 25px}.login-aside-bottom{position:static;margin-top:20px;font-size:11px}.login-content{padding:36px 24px}.login-card h1{font-size:42px}.admin-layout{display:block}.admin-sidebar{position:relative;top:auto;height:auto;padding:13px 18px}.sidebar-brand{padding:0;font-size:14px}.sidebar-brand small,.sidebar-label,.sidebar-bottom{display:none}.brand-mark{width:30px;height:30px}.admin-nav{display:flex;gap:4px;margin-top:12px;overflow-x:auto}.nav-item{flex:0 0 auto;justify-content:center;width:auto;padding:9px 10px;font-size:13px}.nav-count{margin-left:0}.workspace-header{position:relative;height:57px;padding:0 18px}.mobile-brand{display:flex;align-items:center;gap:8px;font-family:Georgia,"Times New Roman",serif;font-size:13px}.mobile-brand .brand-mark{width:27px;height:27px}.breadcrumb{display:none}.header-controls{gap:8px}.today-label{font-size:12px}.mobile-signout{display:grid}.workspace-content{padding:28px 18px 40px}.welcome-row h1{font-size:36px}.primary-action{padding:10px;font-size:12px}.dashboard-grid{grid-template-columns:1fr}.trend-panel,.attention-panel{min-height:auto}.attention-panel{padding:18px}.appointment-toolbar{align-items:flex-start;flex-direction:column}.appointment-filters{width:100%}.search-field{flex:1;width:auto}.appointment-extra{flex-wrap:wrap}.appointment-extra small{width:100%;margin-left:0;text-align:left}.messaging-panel{grid-template-columns:1fr}.guest-list-panel{border-right:0;border-bottom:1px solid #eee9e2}.guest-list{display:flex;max-height:140px;overflow:auto}.guest-list-item{flex:0 0 180px;border-top:0;border-right:1px solid #f1ede7}.message-workspace{min-height:370px;padding:0 15px 15px}.calendar-layout{grid-template-columns:1fr}.calendar-agenda{min-height:130px}.calendar-day{min-height:55px}.team-panel{padding:18px}}
+        @media(max-width:760px){.today-label{display:none}.login-screen{grid-template-columns:1fr}.login-aside{min-height:180px;padding:28px 25px}.login-aside-bottom{position:static;margin-top:20px;font-size:11px}.login-content{padding:36px 24px}.login-card h1{font-size:42px}.admin-layout{display:block}.admin-sidebar{position:relative;top:auto;height:auto;padding:13px 18px}.sidebar-brand{padding:0;font-size:14px}.sidebar-brand small,.sidebar-label,.sidebar-bottom{display:none}.admin-nav{display:flex;gap:4px;margin-top:12px;overflow-x:auto}.nav-item{flex:0 0 auto;justify-content:center;width:auto;padding:9px 10px;font-size:13px}.nav-count{margin-left:0}.workspace-header{position:relative;height:57px;padding:0 18px}.mobile-brand{display:flex;align-items:center;gap:8px;font-family:Georgia,"Times New Roman",serif;font-size:13px}.mobile-brand .brand-mark{color:var(--rose-dark)}.breadcrumb{display:none}.header-controls{gap:8px}.today-label{font-size:12px}.mobile-signout{display:grid}.workspace-content{padding:28px 18px 40px}.welcome-row h1{font-size:36px}.primary-action{padding:10px;font-size:12px}.dashboard-grid{grid-template-columns:1fr}.trend-panel,.attention-panel{min-height:auto}.attention-panel{padding:18px}.appointment-toolbar{align-items:flex-start;flex-direction:column}.appointment-filters{width:100%}.search-field{flex:1;width:auto}.appointment-extra{flex-wrap:wrap}.appointment-extra small{width:100%;margin-left:0;text-align:left}.messaging-panel{grid-template-columns:1fr}.guest-list-panel{border-right:0;border-bottom:1px solid #eee9e2}.guest-list{display:flex;max-height:140px;overflow:auto}.guest-list-item{flex:0 0 180px;border-top:0;border-right:1px solid #f1ede7}.message-workspace{min-height:370px;padding:0 15px 15px}.calendar-layout{grid-template-columns:1fr}.calendar-agenda{min-height:130px}.calendar-day{min-height:55px}.team-panel{padding:18px}}
         @media(max-width:520px){.login-aside{min-height:155px}.login-aside-caption{font-size:16px}.workspace-content{padding:23px 13px 32px}.welcome-row{align-items:flex-start;flex-direction:column}.welcome-row h1{font-size:33px}.metric-grid{gap:8px}.metric-card{min-height:115px;padding:13px}.metric-heading{font-size:12px}.metric-icon{width:27px;height:27px}.metric-card>strong{font-size:27px}.metric-card>small{font-size:11px}.dashboard-grid{gap:9px;margin-top:9px}.trend-panel{padding:16px 13px}.recent-panel{margin-top:9px}.recent-heading{align-items:flex-start;padding:15px 13px}.reservation-table th,.reservation-table td{padding:11px 10px}.reservation-table th:nth-child(2),.reservation-table td:nth-child(2){display:none}.appointments-panel,.customers-panel{padding:0 12px 13px}.appointment-filters{flex-direction:column}.search-field{flex:auto;width:100%}.filter-select select{width:100%}.appointment-main{align-items:flex-start;gap:9px}.appointment-main>.guest-avatar{width:30px;height:30px}.appointment-identity{padding-top:2px}.appointment-identity h3{font-size:13px}.status-control select{min-width:105px;padding:0 5px;font-size:12px}.status-control>span{font-size:11px}.appointment-details{margin-left:0;gap:10px 14px}.appointment-extra{margin-left:0;gap:12px}.today-label{max-width:110px;text-align:right;line-height:1.35}.guest-list-item{flex-basis:160px}.message-workspace{padding-right:11px;padding-left:11px}.message-compose{padding:10px}.message-compose-footer{align-items:flex-start;flex-direction:column}.message-send{align-self:flex-end}.calendar-panel{padding:13px}.calendar-day{min-height:44px;padding:6px;font-size:12px}.calendar-day i{width:14px;height:14px;font-size:11px}.calendar-month-heading h2{font-size:21px}.customer-history{padding-left:0}.customer-history>div{grid-template-columns:1fr auto}.customer-history>div>span:first-child{grid-column:1/-1}.team-panel{padding:14px}.team-form{grid-template-columns:1fr}.team-form label:nth-child(3){grid-column:auto}.team-form .primary-action{justify-self:stretch}.message-compose-footer>span{max-width:250px}}
       `}</style>
     </section>

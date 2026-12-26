@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Menu, X } from "lucide-react";
+import { LogoMark } from "@/components/LogoMark";
 import { BRAND_NAME } from "@/lib/brand";
 
 const links = [
@@ -23,6 +24,7 @@ export function SiteHeader() {
       <div className="topline">OPEN 24 HOURS · VICTORIA ISLAND, LAGOS<span className="topline-extra">&nbsp;· YOUR MOMENT, YOUR WAY</span></div>
       <header className="site-header">
         <Link className="brand" href="/" aria-label={`${BRAND_NAME} home`}>
+          <LogoMark size={52} />
           <span className="brand-name">{BRAND_NAME}</span>
         </Link>
         <nav className={open ? "nav-links nav-open" : "nav-links"} aria-label="Main navigation">
@@ -46,7 +48,7 @@ export function SiteHeader() {
       <style jsx>{`
         .topline{height:30px;display:flex;align-items:center;justify-content:center;background:#302923;color:#e8dfd3;font-size:13px;letter-spacing:.18em}
         .site-header{height:84px;padding:0 6vw;display:flex;align-items:center;justify-content:space-between;background:var(--paper);border-bottom:1px solid var(--paper);position:relative;z-index:20}
-        :global(.brand){display:flex;align-items:center}
+        :global(.brand){display:flex;align-items:center;gap:11px;color:var(--rose-dark)}
         .brand-name{font-family:Georgia,"Times New Roman",serif;font-size:25px;letter-spacing:-.04em;color:var(--ink)}
         .nav-links{display:flex;align-items:center;gap:35px}
         .nav-links :global(a){font-size:13px;color:#000;transition:color .2s}

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { MapPin, Phone } from "lucide-react";
+import { LogoMark } from "@/components/LogoMark";
 import { BRAND_NAME, CONTACT_NUMBERS, SPA_ADDRESS } from "@/lib/brand";
 
 export function SiteFooter() {
@@ -9,6 +10,7 @@ export function SiteFooter() {
     <footer className="footer">
       <div className="footer-main">
         <div className="footer-brand">
+          <div className="footer-logo"><LogoMark size={76} /></div>
           <span className="footer-brand-name serif">{BRAND_NAME}</span>
           <p className="serif">A softer place<br />to land.</p>
           <span className="footer-location">VICTORIA ISLAND · LAGOS · NIGERIA</span>
@@ -34,6 +36,7 @@ export function SiteFooter() {
       <style jsx>{`
         .footer{background:#302923;color:#f8f4ec;padding:68px max(6vw,24px) 20px}
         .footer-main{width:min(1180px,100%);margin:0 auto 60px;display:grid;grid-template-columns:1.2fr .8fr 1.2fr 1fr;gap:48px}
+        .footer-logo{margin-bottom:16px;color:#d4bd94}
         .footer-brand-name{font-size:24px;color:#f8f4ec}
         .footer-brand p{font-size:27px;line-height:1.25;margin:17px 0}
         .footer-location{font-size:13px;letter-spacing:.19em;color:#c0b5a8}
