@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
   }
 
   const redirectTo = process.env.NEXT_PUBLIC_SITE_URL
-    ? new URL("/account", process.env.NEXT_PUBLIC_SITE_URL).toString()
+    ? new URL("/account/password", process.env.NEXT_PUBLIC_SITE_URL).toString()
     : undefined;
   const { data: invited, error: inviteError } = await client.auth.admin.inviteUserByEmail(email, {
     data: { full_name: fullName },

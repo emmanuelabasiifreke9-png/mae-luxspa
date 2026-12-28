@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, CalendarDays, Check, Clock3, LogOut, MessageCircle, Send, Sparkles } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import { BRAND_NAME } from "@/lib/brand";
+import { getNextBookingPath } from "@/lib/navigation";
 import { getSupabaseClient } from "@/lib/supabase";
 
 type ReservationStatus = "pending" | "confirmed" | "completed" | "cancelled";
@@ -57,9 +58,18 @@ export default function AccountPage() {
   const [isCancelling, setIsCancelling] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [bookingPath, setBookingPath] = useState("/booking");
 
   const activeReservation =
     reservations.find((reservation) => reservation.id === activeReservationId) ?? reservations[0];
+
+  // Someone sent here from the booking page goes back to it, with their chosen service, once signed in.
+  useEffect(() => {
+    const next = getNextBookingPath();
+    if (!next) return;
+    setBookingPath(next);
+    if (user) router.replace(next);
+  }, [router, user]);
 
   const loadAccount = useCallback(async (userId: string) => {
     const client = getSupabaseClient();
@@ -227,12 +237,13 @@ export default function AccountPage() {
     try {
       const client = getSupabaseClient();
       if (mode === "signup") {
+        const next = getNextBookingPath();
         const { data, error: signupError } = await client.auth.signUp({
           email,
           password,
           options: {
             data: { full_name: fullName.trim(), phone: phone.trim() },
-            emailRedirectTo: `${window.location.origin}/account`,
+            emailRedirectTo: `${window.location.origin}/account${next ? `?next=${encodeURIComponent(next)}` : ""}`,
           },
         });
         if (signupError) throw new Error(signupError.message);
@@ -247,11 +258,28 @@ export default function AccountPage() {
         const { data, error: signinError } = await client.auth.signInWithPassword({ email, password });
         if (signinError) throw new Error(signinError.message);
         setUser(data.user);
-        const next = new URLSearchParams(window.location.search).get("next");
-        if (next === "/booking") router.push("/booking");
       }
     } catch (authError) {
       setError(authError instanceof Error ? authError.message : "Could not complete sign in.");
+    }
+  }
+
+  async function sendPasswordReset() {
+    setError("");
+    setNotice("");
+    if (!email.trim()) {
+      setError("Enter your email address first, then choose “Forgot your password?”.");
+      return;
+    }
+
+    try {
+      const { error: resetError } = await getSupabaseClient().auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: `${window.location.origin}/account/password`,
+      });
+      if (resetError) throw new Error(resetError.message);
+      setNotice("If that email has an account, a password reset link is on its way.");
+    } catch (resetError) {
+      setError(resetError instanceof Error ? resetError.message : "Could not send the reset email.");
     }
   }
 
@@ -262,10 +290,15 @@ export default function AccountPage() {
     setError("");
 
     try {
-      const { error: sendError } = await getSupabaseClient()
+      const { data, error: sendError } = await getSupabaseClient()
         .from("reservation_messages")
-        .insert({ reservation_id: activeReservation.id, body: draft.trim() });
+        .insert({ reservation_id: activeReservation.id, body: draft.trim() })
+        .select()
+        .single();
       if (sendError) throw new Error(sendError.message);
+      // Show it straight away; live updates may be offline or deliver it a second time.
+      const sent = data as ReservationMessage;
+      setMessages((current) => current.some((message) => message.id === sent.id) ? current : [...current, sent]);
       setDraft("");
     } catch (sendError) {
       setError(sendError instanceof Error ? sendError.message : "Could not send your message.");
@@ -331,10 +364,11 @@ export default function AccountPage() {
                 <button className="account-submit" type="submit">{mode === "signin" ? "Sign in" : "Create account"} <ArrowRight size={15} /></button>
               </form>
             )}
+            {mode === "signin" && !checking && <button className="auth-switch" type="button" onClick={() => void sendPasswordReset()}>Forgot your password?</button>}
             <button className="auth-switch" onClick={() => { setError(""); setNotice(""); setMode(mode === "signin" ? "signup" : "signin"); }}>
               {mode === "signin" ? "New here? Create an account" : "Already have an account? Sign in"}
             </button>
-            <Link className="back-booking" href="/booking">← Back to reservations</Link>
+            <Link className="back-booking" href={bookingPath}>← Back to reservations</Link>
           </div>
         </div>
       ) : (
@@ -397,75 +431,75 @@ export default function AccountPage() {
         .account-auth-intro h1{margin:18px 0;font-size:clamp(58px,8vw,88px);font-weight:400;line-height:.98;letter-spacing:-.05em}
         .account-auth-intro h1 em{color:var(--rose);font-weight:400}
         .account-auth-intro>.body-copy{max-width:380px;font-size:14px}
-        .account-promise{display:flex;align-items:center;gap:11px;margin-top:30px;color:var(--rose-dark);font-size:11px}
+        .account-promise{display:flex;align-items:center;gap:11px;margin-top:30px;color:var(--rose-dark);font-size:13px}
         .account-auth-card{padding:36px 36px 32px;background:var(--paper);box-shadow:0 14px 55px #4435260a}
         .account-auth-card h2{margin:12px 0 7px;font-size:29px;font-weight:400}
-        .account-auth-card>p{margin:0;color:var(--muted);font-size:11px;line-height:1.6}
+        .account-auth-card>p{margin:0;color:var(--muted);font-size:13px;line-height:1.6}
         .account-auth-card form{display:grid;gap:15px;margin-top:24px}
-        .account-auth-card label{display:grid;gap:7px;color:#625b53;font-size:9px;font-weight:700;letter-spacing:.07em}
-        .account-auth-card input{height:42px;padding:0 11px;border:1px solid var(--line);background:#fffefa;color:var(--ink);font-size:11px;outline:none}
+        .account-auth-card label{display:grid;gap:7px;color:#625b53;font-size:12px;font-weight:700;letter-spacing:.07em}
+        .account-auth-card input{height:42px;padding:0 11px;border:1px solid var(--line);background:#fffefa;color:var(--ink);font-size:13px;outline:none}
         .account-auth-card input:focus{border-color:var(--rose)}
-        .account-submit{display:flex;align-items:center;justify-content:center;gap:10px;height:45px;margin-top:4px;border:0;background:var(--rose-dark);color:#fff;font-size:10px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;cursor:pointer}
-        .auth-switch,.back-booking{display:block;width:100%;margin-top:17px;border:0;background:none;color:var(--rose-dark);font-size:10px;text-align:center;cursor:pointer}
-        .back-booking{margin-top:20px;color:#8e867c}
+        .account-submit{display:flex;align-items:center;justify-content:center;gap:10px;height:45px;margin-top:4px;border:0;background:var(--rose-dark);color:#fff;font-size:13px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;cursor:pointer}
+        .auth-switch,:global(.back-booking){display:block;width:100%;margin-top:17px;border:0;background:none;color:var(--rose-dark);font-size:13px;text-align:center;cursor:pointer}
+        :global(.back-booking){margin-top:20px;color:var(--muted)}
         .account-dashboard{width:min(1120px,100%);margin:0 auto}
         .account-header{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin-bottom:25px}
         .account-header h1{margin:10px 0 7px;font-size:clamp(40px,6vw,58px);font-weight:400;letter-spacing:-.04em}
         .account-header p{margin:0;color:var(--muted);font-size:12px}
         .account-header-actions{display:flex;gap:9px}
-        .new-booking,.signout-button{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 13px;border:1px solid var(--rose-dark);background:var(--rose-dark);color:#fff;font-size:9px;letter-spacing:.05em}
+        :global(.new-booking),.signout-button{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 13px;border:1px solid var(--rose-dark);background:var(--rose-dark);color:#fff;font-size:12px;letter-spacing:.05em}
         .signout-button{background:transparent;color:var(--rose-dark);cursor:pointer}
         .account-summary{display:grid;grid-template-columns:repeat(3,1fr);margin-bottom:16px;border:1px solid var(--line);background:var(--paper)}
         .account-summary article{display:grid;gap:7px;padding:14px 18px;border-right:1px solid var(--line)}
         .account-summary article:last-child{border:0}
-        .account-summary article>span{color:#8e867c;font-size:8px;font-weight:700;letter-spacing:.1em}
+        .account-summary article>span{color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.1em}
         .account-summary strong{font-family:Georgia,"Times New Roman",serif;font-size:23px;font-weight:400}
-        .account-summary .account-email{overflow:hidden;font-family:Arial,Helvetica,sans-serif;font-size:11px;text-overflow:ellipsis}
+        .account-summary .account-email{overflow:hidden;font-family:Arial,Helvetica,sans-serif;font-size:13px;text-overflow:ellipsis}
         .account-content-grid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:16px;align-items:start}
         .account-bookings,.account-messages{min-width:0;padding:19px;border:1px solid var(--line);background:var(--paper)}
         .account-section-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
         .account-section-heading h2{margin:0;font-size:15px;font-weight:500}
-        .account-section-heading p{margin:5px 0 0;color:#8e867c;font-size:9px}
+        .account-section-heading p{margin:5px 0 0;color:var(--muted);font-size:12px}
         .account-section-heading :global(svg){color:var(--rose-dark)}
         .customer-booking-card{display:flex;align-items:center;gap:11px;width:100%;margin-top:8px;padding:12px;border:1px solid #eee8df;background:#fffefa;color:var(--ink);text-align:left;cursor:pointer}
         .customer-booking-card.selected{border-color:#b99079;background:#fcf8f2}
         .booking-icon{display:grid;place-items:center;flex:0 0 auto;width:32px;height:32px;background:#f4eee6;color:#805b49}
         .customer-booking-info{min-width:0;flex:1;display:grid;gap:5px}
-        .customer-booking-info strong{overflow:hidden;font-size:10px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
-        .customer-booking-info small{color:#8e867c;font-size:8px;line-height:1.4}
-        .customer-status{padding:4px 6px;border-radius:20px;background:#f6eee0;color:#8a6c38;font-size:7px;text-transform:capitalize}
+        .customer-booking-info strong{overflow:hidden;font-size:13px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
+        .customer-booking-info small{color:var(--muted);font-size:11px;line-height:1.4}
+        .customer-status{padding:4px 6px;border-radius:20px;background:#f6eee0;color:#8a6c38;font-size:11px;text-transform:capitalize}
         .customer-status-confirmed{background:#edf3eb;color:#54724c}.customer-status-completed{background:#eef0f1;color:#5e6a71}.customer-status-cancelled{background:#f7eae6;color:#985d4d}
-        .account-empty,.thread-empty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:28px 14px;color:#90877e;text-align:center}
+        .account-empty,.thread-empty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:28px 14px;color:var(--muted);text-align:center}
         .account-empty strong{color:#5e554d;font-family:Georgia,"Times New Roman",serif;font-size:16px;font-weight:400}
-        .account-empty>span,.thread-empty>span{font-size:9px;line-height:1.6}
-        .account-empty>a{display:flex;align-items:center;gap:7px;margin-top:5px;color:var(--rose-dark);font-size:9px}
+        .account-empty>span,.thread-empty>span{font-size:12px;line-height:1.6}
+        .account-empty>:global(a){display:flex;align-items:center;gap:7px;margin-top:5px;color:var(--rose-dark);font-size:12px}
         .thread-booking-label{display:flex;align-items:center;gap:8px;padding:10px;background:#f8f4ed;color:#6b6259}
-        .thread-booking-label>span{color:#9a8b7c;font-size:7px;font-weight:700;letter-spacing:.1em}
-        .thread-booking-label>strong{font-size:9px;font-weight:600}
-        .thread-booking-label>small{margin-left:auto;color:#8e867c;font-size:8px}
+        .thread-booking-label>span{color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.1em}
+        .thread-booking-label>strong{font-size:12px;font-weight:600}
+        .thread-booking-label>small{margin-left:auto;color:var(--muted);font-size:11px}
         .message-thread{display:flex;flex-direction:column;gap:10px;max-height:290px;min-height:115px;overflow:auto;padding:13px 3px}
         .thread-message{align-self:flex-start;max-width:86%;padding:10px 12px;background:#f3eee7}
         .thread-message.mine{align-self:flex-end;background:#765247;color:#fff}
-        .thread-message>span{font-size:8px;font-weight:700}
-        .thread-message p{margin:5px 0;font-size:10px;line-height:1.6;overflow-wrap:anywhere}
-        .thread-message time{display:block;color:#9e9286;font-size:7px}
+        .thread-message>span{font-size:11px;font-weight:700}
+        .thread-message p{margin:5px 0;font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+        .thread-message time{display:block;color:var(--muted);font-size:11px}
         .thread-message.mine time{color:#e4d7ce}
         .thread-empty{min-height:115px;justify-content:center;padding:15px}
         .reply-form{padding-top:10px;border-top:1px solid #eee8df}
-        .reply-form textarea{display:block;width:100%;resize:vertical;min-height:58px;padding:10px;border:1px solid #e8e1d7;background:#fffefa;color:var(--ink);font-family:Arial,Helvetica,sans-serif;font-size:10px;line-height:1.5;outline:none}
+        .reply-form textarea{display:block;width:100%;resize:vertical;min-height:58px;padding:10px;border:1px solid #e8e1d7;background:#fffefa;color:var(--ink);font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;outline:none}
         .reply-form textarea:focus{border-color:#b99079}
         .reply-form>div{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
-        .reply-form>div>span{color:#9b938a;font-size:8px}
-        .reply-form button{display:flex;align-items:center;gap:7px;padding:9px 11px;border:0;background:var(--rose-dark);color:white;font-size:9px;cursor:pointer}
+        .reply-form>div>span{color:var(--muted);font-size:11px}
+        .reply-form button{display:flex;align-items:center;gap:7px;padding:9px 11px;border:0;background:var(--rose-dark);color:white;font-size:12px;cursor:pointer}
         .reply-form button:disabled{opacity:.55;cursor:not-allowed}
-        .cancel-booking{display:block;margin:10px 0 0 auto;padding:5px 0;border:0;background:none;color:#985d4d;font-size:8px;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+        .cancel-booking{display:block;margin:10px 0 0 auto;padding:5px 0;border:0;background:none;color:#985d4d;font-size:11px;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
         .cancel-booking:disabled{opacity:.6;cursor:wait}
-        .account-alert,.account-notice{margin:0 0 14px;padding:11px 13px;font-size:10px;line-height:1.6}
+        .account-alert,.account-notice{margin:0 0 14px;padding:11px 13px;font-size:13px;line-height:1.6}
         .account-alert{background:#fff0eb;color:#853d2d}.account-notice{background:#edf3e9;color:#41603c}
-        .account-checking{margin-top:20px;color:var(--muted);font-size:11px}
+        .account-checking{margin-top:20px;color:var(--muted);font-size:13px}
         .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
         @media(max-width:800px){.account-auth{grid-template-columns:1fr;gap:30px;max-width:520px}.account-auth-intro h1{font-size:64px}.account-content-grid{grid-template-columns:1fr}}
-        @media(max-width:560px){.account-page{padding:45px 19px 65px}.account-auth-card{padding:28px 22px}.account-header{align-items:flex-start;flex-direction:column}.account-header h1{font-size:42px}.account-summary article{padding:12px 10px}.account-summary article>span{font-size:7px}.account-summary strong{font-size:19px}.account-summary .account-email{font-size:9px}.account-bookings,.account-messages{padding:14px}.account-header-actions{width:100%}.new-booking,.signout-button{flex:1;justify-content:center}.thread-booking-label{flex-wrap:wrap}.thread-booking-label>small{width:100%;margin-left:0}}
+        @media(max-width:560px){.account-page{padding:45px 19px 65px}.account-auth-card{padding:28px 22px}.account-header{align-items:flex-start;flex-direction:column}.account-header h1{font-size:42px}.account-summary article{padding:12px 10px}.account-summary article>span{font-size:11px}.account-summary strong{font-size:19px}.account-summary .account-email{font-size:12px}.account-bookings,.account-messages{padding:14px}.account-header-actions{width:100%}:global(.new-booking),.signout-button{flex:1;justify-content:center}.thread-booking-label{flex-wrap:wrap}.thread-booking-label>small{width:100%;margin-left:0}}
       `}</style>
     </section>
   );

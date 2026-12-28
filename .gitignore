@@ -1,7 +1,6 @@
 node_modules
 .next
-.venv
-*.pyc
-__pycache__
+*.tsbuildinfo
+supabase/.temp
 .env*
 !.env.example

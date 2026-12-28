@@ -1,36 +1,25 @@
 {
-  "name": "mae-luxe-spa",
+  "name": "royal-xtasy-spa",
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "concurrently -k -n web,api,flask -c magenta,cyan,yellow \"npm:dev:web\" \"npm:dev:api\" \"npm:dev:flask\"",
-    "dev:web": "next dev",
-    "dev:api": "node server/express.js",
-    "dev:flask": "node server/start-flask.js",
+    "dev": "next dev",
     "build": "next build",
-    "start": "next start",
-    "start:api": "node server/express.js"
+    "start": "next start"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
     "@tailwindcss/postcss": "^4.1.11",
-    "concurrently": "^9.2.0",
-    "cors": "^2.8.5",
-    "express": "^5.1.0",
     "framer-motion": "^12.23.12",
-    "gsap": "^3.13.0",
     "lucide-react": "^0.468.0",
     "next": "^15.5.2",
     "react": "^19.1.1",
-    "react-dom": "^19.1.1",
-    "three": "^0.179.1"
+    "react-dom": "^19.1.1"
   },
   "devDependencies": {
-    "@types/cors": "^2.8.19",
     "@types/node": "^22.15.30",
     "@types/react": "^19.1.10",
     "@types/react-dom": "^19.1.7",
-    "@types/three": "^0.179.0",
     "supabase": "^3.8.0",
     "tailwindcss": "^4.1.11",
     "typescript": "^5.9.2"

@@ -4,14 +4,10 @@ The Royal Xtasy Spa website and its customer, booking, messaging, and staff mana
 
 ## Run locally
 
-1. Install Node.js and Python 3.10+.
-2. Install the web dependencies: `npm install`.
-3. Create and populate a virtual environment:
-   - Windows: `python -m venv .venv` then `.venv\Scripts\python.exe -m pip install -r services/flask/requirements.txt`.
-   - macOS/Linux: `python3 -m venv .venv` then `.venv/bin/python -m pip install -r services/flask/requirements.txt`.
-4. Start all three services: `npm run dev`. The launcher uses `.venv` automatically; otherwise, set `PYTHON` to the Python executable.
-
-The site runs at `http://localhost:3000`, the Express API at `http://localhost:4000`, and the Flask service at `http://localhost:5001`.
+1. Install Node.js.
+2. Install the dependencies: `npm install`.
+3. Set up Supabase as described below.
+4. Start the site: `npm run dev`. It runs at `http://localhost:3000`.
 
 ## Supabase accounts, bookings, and messaging
 
@@ -20,7 +16,7 @@ The site runs at `http://localhost:3000`, the Express API at `http://localhost:4
    - `supabase/migrations/20260601000000_reservations.sql`
    - `supabase/migrations/20260602000000_staff_and_realtime.sql`
    - `supabase/migrations/20260603000000_customer_accounts_and_messaging.sql`
-3. Configure Supabase Auth email/password sign-in, email confirmation, the project Site URL, and redirect allow-list entries for the local site and the deployed `/account` callback. Customer registration at `/account` creates only `customer` profiles. The database trigger never accepts a role from customer-supplied metadata.
+3. Configure Supabase Auth email/password sign-in, email confirmation, the project Site URL, and these redirect allow-list entries: `http://localhost:3000/account**` and `https://<your-domain>/account**`. The `**` is needed because sign-up returns to `/account?next=…`, and staff invitations and password resets open `/account/password`. Customer registration at `/account` creates only `customer` profiles. The database trigger never accepts a role from customer-supplied metadata.
 4. Bootstrap the spa owner from the trusted Supabase SQL Editor: first create and confirm the owner's account using `/account`, then promote that exact email:
 
    ```sql
@@ -37,7 +33,5 @@ The booking form no longer redirects to WhatsApp. Booking requests, confirmation
 ## Vercel deployment
 
 Deploy this Next.js app to Vercel and set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `NEXT_PUBLIC_SITE_URL` in the Vercel project's environment variables. Keep the service-role key server-only. Apply all three migrations to the same Supabase project, configure that domain in Supabase Auth's Site URL and redirect allow list, and deploy. The public site, `/account`, `/admin`, and the protected staff-invitation API run on the same Vercel domain. Realtime booking and message updates require the migrations' Supabase publication configuration.
-
-The Express service retains only its health endpoint; it is not used for storing bookings. The optional Flask wellness service remains separate from the management system.
 
 The homepage's optional low-volume ambience uses Mixkit's free sound-effects preview; see the linked Mixkit source and license on the page. Confirm all contact details and imagery before publishing.
